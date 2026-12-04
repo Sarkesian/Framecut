@@ -1,6 +1,7 @@
 // Start screen: create, open and manage projects.
 import { useEffect, useState } from 'preact/hooks';
-import { Plus, FolderOpen, Search, Film, Ellipsis, Copy, Trash2, Pencil, Upload, Settings, LayoutTemplate, Clock, Clapperboard, Sparkles, HardDrive } from 'lucide-preact';
+import { Plus, FolderOpen, Search, Film, Ellipsis, Copy, Trash2, Pencil, Upload, Settings, LayoutTemplate, Clock, Clapperboard, Sparkles, HardDrive, ImagePlay } from 'lucide-preact';
+import { openGif } from '../lib/gif.js';
 import { api, native, importFiles, pickMedia } from '../lib/api.js';
 import { openProject, toast, prefs } from '../lib/state.js';
 import { addAssets } from '../lib/edit.js';
@@ -55,6 +56,7 @@ export function Home() {
       <nav class="home-nav">
         <button class="nav-item on"><Clapperboard size={17} />Projects</button>
         <button class="nav-item" onClick={() => document.getElementById('templates')?.scrollIntoView({ behavior: 'smooth' })}><LayoutTemplate size={17} />Templates</button>
+        <button class="nav-item" onClick={() => openGif()}><ImagePlay size={17} />Make GIF</button>
         <div class="grow" />
         <button class="nav-item" onClick={openPreferences}><Settings size={17} />Preferences</button>
         <div class="nav-foot"><HardDrive size={13} /> Everything stays on this computer</div>

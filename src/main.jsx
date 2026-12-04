@@ -8,12 +8,15 @@ import './styles/studio.css';
 import './styles/library.css';
 import './styles/fonts.css';
 import './styles/captions.css';
+import './styles/gif.css';
 import { route, prefs, health, fonts, userLuts, refreshMedia, openProject, media, setJobs, toast } from './lib/state.js';
 import { api } from './lib/api.js';
 import { installTooltips, TooltipHost, MenuHost, DialogHost, ToastHost } from './ui/kit.jsx';
 import { Home } from './ui/Home.jsx';
 import { Editor } from './ui/Editor.jsx';
 import { installExitGuard } from './ui/exitGuard.jsx';
+import * as gifUi from './ui/GifMaker.jsx';
+import * as gifMod from './lib/gif.js';
 import * as stateMod from './lib/state.js';
 import * as editMod from './lib/edit.js';
 import * as studioMod from './ui/Studio.jsx';
@@ -26,7 +29,7 @@ import * as viewportMod from './lib/viewport.js';
 import * as uiMod from './lib/uiprefs.js';
 import * as creativeMod from './lib/creative.js';
 // Automation hooks used by the end-to-end tests.
-window.__fc = { state: stateMod, edit: editMod, studio: studioMod, api, drag: dragMod, keys: keysMod, viewport: viewportMod, ui: uiMod, whisper: whisperMod, captions: captionsMod, raster: rasterMod, creative: creativeMod };
+window.__fc = { state: stateMod, edit: editMod, studio: studioMod, api, drag: dragMod, keys: keysMod, viewport: viewportMod, ui: uiMod, whisper: whisperMod, captions: captionsMod, raster: rasterMod, creative: creativeMod, gif: gifMod, gifUi };
 
 function App() {
   useEffect(() => {
@@ -44,7 +47,7 @@ function App() {
     tick(); return () => { stop = true; };
   }, []);
   return <>
-    {route.value.name === 'editor' ? <Editor key={route.value.id} /> : <Home />}
+    {route.value.name === 'editor' ? <Editor key={route.value.id} /> : route.value.name === 'gif' ? <gifUi.GifMaker /> : <Home />}
     <DialogHost /><MenuHost /><TooltipHost /><ToastHost />
   </>;
 }

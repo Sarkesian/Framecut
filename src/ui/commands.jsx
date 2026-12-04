@@ -1,12 +1,13 @@
 // Central command registry: menu bar, keyboard shortcuts and the shortcut reference.
-import { Scissors, Copy, ClipboardPaste, Trash2, Undo2, Redo2, Type, Upload, Mic, Captions, ZoomIn, ZoomOut, Maximize, Settings, Keyboard, Download, FolderOpen, Plus, Save, ArrowLeft, Magnet, Sparkles, Blend } from 'lucide-preact';
+import { Scissors, Copy, ClipboardPaste, Trash2, Undo2, Redo2, Type, Upload, Mic, Captions, ZoomIn, ZoomOut, Maximize, Settings, Keyboard, Download, FolderOpen, Plus, Save, ArrowLeft, Magnet, Sparkles, Blend, ImagePlay } from 'lucide-preact';
+import { openGif } from '../lib/gif.js';
 import { project, selection, player, time, undo, redo, toast, saveNow, saveState, commit, zoom, libraryTab, duration, primary, history, menu, transitionSel, rememberMedia, asset, importing, effectPick } from '../lib/state.js';
 import { leaveProject, canSwitchProject } from './exitGuard.jsx';
 import { effect } from '@preact/signals';
 import { isDragging, stopDrag } from '../lib/drag.js';
 import { api, native, pickMedia } from '../lib/api.js';
 import { splitAt, deleteClips, duplicateClips, copyClips, cutClips, pasteClips, selectAll, addText, addAssets, trimClip, applyTransition, updateClips, closeAllGaps, removeTransition } from '../lib/edit.js';
-import { clipEnd, mainTrack, RATIOS, RESOLUTIONS, FRAME_RATES } from '../../shared/model.mjs';
+import { clipEnd, clipSpeed, mainTrack, RATIOS, RESOLUTIONS, FRAME_RATES } from '../../shared/model.mjs';
 import { showDialog, closeDialog, Modal, Select, Segmented, Color, Slider, Kbd } from './kit.jsx';
 import { openExport } from './ExportDialog.jsx';
 import { openPreferences } from './Preferences.jsx';
@@ -157,11 +158,20 @@ export function installShortcuts() {
   return () => { window.removeEventListener('keydown', handler, true); document.removeEventListener('input', onTyping, true); document.removeEventListener('beforeinput', onBeforeTyping, true); };
 }
 
+// Make GIF from what is open: the selected video clip's own source (at the part the clip uses), or the
+// whole edited project.
+function gifItems() {
+  const p = project.value, c = p?.clips.find(x => x.id === selection.value[0] && x.kind === 'video' && x.mediaId);
+  return [
+    { text: 'Make GIF from this project…', icon: ImagePlay, disabled: !p?.clips.length, onClick: () => openGif({ project: p }) },
+    { text: 'Make GIF from the selected clip…', icon: ImagePlay, disabled: !c, onClick: async () => { await saveNow(); openGif({ mediaId: c.mediaId, from: c.in || 0, to: (c.in || 0) + c.duration * clipSpeed(c) }); } },
+  ];
+}
 export function menus() {
   const item = (id, extra = {}) => ({ text: byId[id].label, sc: scOf(id), icon: byId[id].icon, onClick: byId[id].run, ...extra });
   const sel = () => selection.value.length > 0;
   return {
-    File: () => [item('new'), item('open', { text: 'Back to projects', icon: ArrowLeft }), { divider: true }, item('add-video', { text: 'Import media…' }), { text: 'Save project as file…', onClick: saveAsFile }, { text: 'Project settings…', icon: Settings, onClick: openProjectSettings }, { divider: true }, item('save'), item('export'), { divider: true }, { text: 'Preferences…', onClick: openPreferences }],
+    File: () => [item('new'), item('open', { text: 'Back to projects', icon: ArrowLeft }), { divider: true }, item('add-video', { text: 'Import media…' }), { text: 'Save project as file…', onClick: saveAsFile }, { text: 'Project settings…', icon: Settings, onClick: openProjectSettings }, { divider: true }, item('save'), item('export'), ...gifItems(), { divider: true }, { text: 'Preferences…', onClick: openPreferences }],
     Edit: () => [item('undo'), item('redo'), { divider: true }, item('cut', { disabled: !sel() }), item('copy', { disabled: !sel() }), item('paste'), item('duplicate', { disabled: !sel() }), item('delete', { disabled: !sel() && !transitionSel.value && !keySel.value.length }), item('ripple-delete', { disabled: !sel() }), { divider: true }, item('split'), item('blade'), item('close-gaps'), item('trim-start'), item('trim-end'), item('select-all')],
     View: () => [item('zoom-in'), item('zoom-out'), item('zoom-fit'), { divider: true }, { text: 'Timeline snapping', checked: !!project.value?.settings.snapping, onClick: byId.snap.run, sc: 'N' }, { text: 'Viewer snapping', checked: !!ui.value.viewSnap, onClick: byId['view-snap'].run, sc: 'Shift+N' }, { text: 'Safe-area guides', checked: !!ui.value.safeArea, onClick: byId['safe-area'].run, sc: "'" }, { text: 'Gapless main track', checked: !!project.value?.settings.magnetic, onClick: () => commit('Toggle gapless main track', p => { p.settings.magnetic = !p.settings.magnetic; }) }, { text: 'Ripple edits', checked: !!ui.value.ripple, onClick: () => setUi({ ripple: !ui.value.ripple }) }, { text: 'Linked audio/video', checked: !!ui.value.linked, onClick: () => setUi({ linked: !ui.value.linked }) }, { divider: true }, item('fullscreen')],
     Insert: () => [item('add-text'), item('add-sticker'), item('add-transition'), { text: 'Captions…', icon: Captions, onClick: () => (libraryTab.value = 'captions') }, { text: 'Effects', icon: Sparkles, onClick: () => (libraryTab.value = 'effects') }, { text: 'Record voiceover…', icon: Mic, onClick: openStudio }, { divider: true }, item('add-video'), item('add-audio')],

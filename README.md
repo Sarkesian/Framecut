@@ -9,6 +9,7 @@ A local Windows desktop video editor built with Electron, Preact, JavaScript, an
 - Captions, text overlays, audio mixing, and a native Windows audio helper.
 - Online asset discovery with source and licensing information; network access is needed for online providers and model downloads.
 - FFmpeg rendering with export controls and size estimates.
+- Make GIF: trim, crop and convert any video to an animated GIF or WebP locally, with a real preview and an optional size limit (see `docs/make-gif.md`).
 
 This is development source. Third-party asset availability and licenses depend on the provider; review the source information before using downloaded media.
 

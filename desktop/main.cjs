@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, shell, ipcMain, screen, safeStorage } = require('electron');
+const { app, BrowserWindow, dialog, shell, ipcMain, screen, safeStorage, clipboard } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { startServer } = require('./server.cjs');
@@ -87,6 +87,13 @@ function registerIpc() {
   ipcMain.handle('relaunch', () => { app.relaunch(); app.quit(); }); // quit (not exit) so the service shuts down cleanly
   ipcMain.handle('set-title-colors', (_e, { color, symbolColor }) => { try { win.setTitleBarOverlay({ color, symbolColor, height: 40 }); } catch {} });
   ipcMain.handle('toggle-fullscreen', () => win.setFullScreen(!win.isFullScreen()));
+  // A file copied in Explorer, for pasting a video into Make GIF. Windows keeps the first copied path
+  // under the "FileNameW" clipboard format as a zero-terminated UTF-16 string.
+  ipcMain.handle('clipboard-files', () => {
+    if (process.platform !== 'win32' || !clipboard.availableFormats().some(f => /FileNameW|uri-list/i.test(f)) && !clipboard.has('FileNameW')) return [];
+    const raw = clipboard.readBuffer('FileNameW').toString('ucs2'), file = raw.slice(0, raw.indexOf('\0') < 0 ? raw.length : raw.indexOf('\0'));
+    return file && fs.existsSync(file) ? [file] : [];
+  });
 }
 // Provider credentials, encrypted with the OS credential store (DPAPI on Windows). Never in the UI bundle.
 function secretStore() {

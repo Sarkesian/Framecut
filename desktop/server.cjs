@@ -15,6 +15,7 @@ const { Recorder } = require('./recorder.cjs');
 const { NativeAudio } = require('./native-audio.cjs');
 const { Creative } = require('./creative.cjs');
 const { Speech } = require('./speech.cjs');
+const { GifMaker } = require('./gif.cjs');
 const { audioFx: fxOf, audioChain } = require('../shared/audio.mjs');
 const { num } = require('../shared/model.mjs');
 const { writeJson, readJsonSync, settle } = require('./jsonstore.cjs');
@@ -28,7 +29,7 @@ async function startServer({ dataDir = path.join(__dirname, '..', '.workspace'),
   let prefs = { ...DEFAULT_PREFS };
   { const { value } = readJsonSync(prefsPath, null); if (value && typeof value === 'object' && !Array.isArray(value)) prefs = { ...prefs, ...value }; }
   const getPrefs = () => prefs;
-  const jobs = new JobQueue({ lanes: { heavy: 1, light: Math.max(2, Math.min(4, os.cpus().length >> 2)), export: 1 } });
+  const jobs = new JobQueue({ lanes: { heavy: 1, light: Math.max(2, Math.min(4, os.cpus().length >> 2)), export: 1, gif: 1, gifpreview: 1 } });
   const library = new Library({ dataDir, cacheDir, jobs, prefs: getPrefs }); await library.init();
   const projects = new Projects({ dataDir, projectsDir }); await projects.init();
   const studio = new Studio({ library, jobs, cacheDir, dataDir, prefs: getPrefs });
@@ -36,6 +37,7 @@ async function startServer({ dataDir = path.join(__dirname, '..', '.workspace'),
   const nativeAudio = new NativeAudio({ dir: path.join(dataDir, 'media', 'recordings'), library }); await nativeAudio.init();
   const creative = new Creative({ dataDir, cacheDir, library, jobs, secrets, prefs: getPrefs, ...creativeOptions }); await creative.init();
   const speech = new Speech({ dataDir, cacheDir, jobs, prefs: getPrefs, library });
+  const gif = new GifMaker({ library, jobs, studio, cacheDir, prefs: getPrefs }); await gif.init();
   let provider = { baseUrl: prefs.ai?.baseUrl || '', key: '', model: prefs.ai?.model || '', speechModel: prefs.ai?.speechModel || 'whisper-1' };
 
   const app = express();
@@ -260,6 +262,25 @@ async function startServer({ dataDir = path.join(__dirname, '..', '.workspace'),
     res.json({ path: file, folder: base });
   });
 
+  // ---------- Make GIF ----------
+  app.post('/api/gif/source', wrap(async (req, res) => res.json(await gif.open({ path: req.body.path, mediaId: req.body.mediaId, name: req.body.name, project: req.body.project === true }))));
+  app.delete('/api/gif/source/:id', wrap(async (req, res) => { await gif.close(req.params.id); res.json({ ok: true }); }));
+  // The source file itself, with range requests: the viewer seeks in it without it ever being read whole.
+  app.get('/api/gif/source/:id/video', (req, res) => { try { res.sendFile(gif.source(req.params.id).path, { dotfiles: 'allow', headers: { 'Cache-Control': 'no-cache' } }); } catch (e) { res.status(404).json({ error: e.message }); } });
+  app.get('/api/gif/source/:id/frame', wrap(async (req, res) => {
+    const stop = new AbortController(); res.on('close', () => { if (!res.writableEnded) stop.abort(); });
+    try { const file = await gif.frame(req.params.id, +req.query.t || 0, { height: +req.query.h || 54, mode: req.query.mode === 'exact' ? 'exact' : 'key', signal: stop.signal }); res.sendFile(file, { headers: { 'Cache-Control': 'private, max-age=3600' } }); }
+    catch (e) { if (!e.cancelled && !res.headersSent) res.status(e.code === 'closed' ? 404 : 422).json({ error: e.message }); }
+  }));
+  app.post('/api/gif/window', wrap(async (req, res) => res.json(gif.window(req.body))));
+  app.use('/api/gif/window', express.static(gif.dirs.windows, { dotfiles: 'deny' }));
+  app.post('/api/gif/flatten', wrap(async (req, res) => jobReply(res, gif.flatten(req.body))));
+  app.post('/api/gif/preview', wrap(async (req, res) => res.json(gif.preview(req.body))));
+  app.use('/api/gif/preview', express.static(gif.dirs.previews, { dotfiles: 'deny', cacheControl: false, setHeaders: r => r.setHeader('Cache-Control', 'no-store') }));
+  app.post('/api/gif/export', wrap(async (req, res) => jobReply(res, gif.export(req.body))));
+  app.get('/api/gif/default-path', (req, res) => res.json(gif.defaultPath({ name: req.query.name, ext: req.query.ext, folder: req.query.folder })));
+  app.post('/api/gif/copy', wrap(async (req, res) => res.json(await gif.copy(req.body.path))));
+
   // ---------- Fonts ----------
   let fontCache;
   app.get('/api/fonts', wrap(async (_req, res) => {
@@ -299,7 +320,7 @@ async function startServer({ dataDir = path.join(__dirname, '..', '.workspace'),
 
   const server = await new Promise(resolve => { const s = app.listen(port, '127.0.0.1', () => resolve(s)); });
   const url = 'http://127.0.0.1:' + server.address().port;
-  return { url, library, projects, jobs, studio, creative, speech, async close() {
+  return { url, library, projects, jobs, studio, creative, speech, gif, async close() {
     // Finish takes and pending index writes before anything is torn down; each step is independent so one
     // failure can't skip the rest.
     await nativeAudio.stopAll().catch(e => console.error('Stopping recordings failed:', e.message));

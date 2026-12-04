@@ -14,6 +14,7 @@
     "package": "npm run build && node scripts/fetch-python.cjs && electron-builder --win nsis --x64 && node scripts/publish-dist.cjs",
     "build:native": "node scripts/build-native.cjs",
     "build:icons": "electron scripts/build-icons.cjs",
+    "test:gif": "node --test tests/gif.test.cjs && npm run build && node tests/gif-journey.cjs",
     "test:native": "npm run build && node tests/native-journey.cjs",
     "test:captions": "npm run build && node tests/captions-journey.cjs",
     "fetch:python": "node scripts/fetch-python.cjs"

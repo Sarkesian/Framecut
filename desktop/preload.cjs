@@ -14,4 +14,5 @@ contextBridge.exposeInMainWorld('framecut', {
   relaunch: () => ipcRenderer.invoke('relaunch'),
   setTitleColors: c => ipcRenderer.invoke('set-title-colors', c),
   toggleFullscreen: () => ipcRenderer.invoke('toggle-fullscreen'),
+  clipboardFiles: () => ipcRenderer.invoke('clipboard-files'),
 });
