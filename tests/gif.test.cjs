@@ -164,6 +164,22 @@ test('Export: every setting changes the output as it says', async () => {
   // Seamless loop: shorter by the blend, and the last frame leads into the first
   const loop = await make({ ...base, fps: 20, seamless: true, crossfade: 0.25 }, { from: 1, to: 3 });
   assert.equal(loop.frames, 35); assert.equal(loop.duration, 1.75);
+  assert.ok(diff(await frame(loop.output, 0), await frame(std.output, 0)) > 6, 'it starts after the blended part, not on the first frame');
+  // The blend also applies to a reversed clip: same shortening, and the end is a mix, not a plain source frame
+  const revLoop = await make({ ...base, fps: 20, direction: 'reverse', seamless: true, crossfade: 0.25 }, { from: 1, to: 3 });
+  assert.equal(revLoop.frames, 35); assert.equal(revLoop.duration, 1.75);
+  const revPlain = await make({ ...base, fps: 20, direction: 'reverse' }, { from: 1, to: 3 });
+  assert.ok(diff(await frame(revLoop.output, 0), await frame(revPlain.output, 5)) < 6, 'reversed: starts five frames in, after the blended part');
+  assert.ok(diff(await frame(revLoop.output, 32), await frame(revPlain.output, 37)) > 3, 'reversed: the last frames are blended with the opening ones');
+  // Frame accuracy: the first and last GIF frames are the source frames at the start and end of the selection
+  const exact = await make({ resolution: 'original', fps: 'source', speed: 1 }, { from: 1.25, to: 1.75 }); // 60 fps source → capped to 50
+  const native = await make({ resolution: 'original', fps: 30 }, { from: 2, to: 3 }); assert.equal(native.frames, 30); assert.ok(exact.frames === 25);
+  const srcFrame = async i => (await run(ffmpeg, ['-v', 'error', '-i', clip, '-vf', `select='eq(n\\,${i})',scale=64:36`, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { encoding: 'buffer' })).out;
+  // Of the source frames around the expected one, the expected one is the closest match (dithering keeps the difference above zero).
+  const closest = async (gifFrame, around) => { const g = await frame(native.output, gifFrame), d = {}; for (let i = around - 2; i <= around + 2; i++) d[i] = +diff(g, await srcFrame(i)).toFixed(2); return { best: +Object.keys(d).sort((a, b) => d[a] - d[b])[0], d }; };
+  const first = await closest(0, 120); assert.equal(first.best, 120, 'frame 0 is source frame 120 (2.000 s): ' + JSON.stringify(first.d));
+  const mid = await closest(15, 150); assert.equal(mid.best, 150, 'frame 15 is source frame 150 (2.500 s): ' + JSON.stringify(mid.d));
+  const last = await closest(29, 178); assert.equal(last.best, 178, 'the last frame is source frame 178, the last one inside the selection: ' + JSON.stringify(last.d));
   // Scaling filter, dithering and optimisation each give a different file
   const bytesOf = async o => (await make({ ...base, ...o })).bytes;
   const sizes = { lanczos: std.bytes, nearest: await bytesOf({ scaler: 'nearest' }), bilinear: await bytesOf({ scaler: 'bilinear' }), bicubic: await bytesOf({ scaler: 'bicubic' }) };

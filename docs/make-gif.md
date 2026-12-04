@@ -85,8 +85,8 @@ Measurements on an i5-13600KF + RTX 4090 (the card was also in use by other soft
 | AV1 | 33–37 s | 1.8 s |
 
 End to end, though, making the GIF (palette, dithering, LZW) is CPU work and dominates: 6 s of the same
-4K60 footage to 640 px at 30 fps took 8.8 s with HEVC on the card and 8.2 s in software (run-to-run noise
-is about ±1 s), and resizing on the card gave a slightly larger file. So H.264 and HEVC stay on the CPU.
+4K60 footage to 640 px at 30 fps took 8.8 s with HEVC on the card and 8.2 s in software (single runs; two software
+runs of the same job differed by up to 2 s), and resizing on the card gave a slightly larger file. So H.264 and HEVC stay on the CPU.
 AV1 is decoded on the card (and resized there when the picture is uncropped and being made smaller),
 because software AV1 decoding is the slow part. If the card fails, the encode is retried in software and
 the result says so. *Preferences → hardware acceleration: off* disables it. Through the service, 4 s of 4K60

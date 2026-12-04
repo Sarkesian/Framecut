@@ -179,7 +179,7 @@ function pictureChain(p, hw) {
   const cfr = `setpts=N/(${fmt(p.fps)}*TB)`;
   if (s.direction === 'reverse') chain += `,reverse,${cfr}`;
   else if (s.direction === 'pingpong' && p.baseFrames > 2) chain += `,split[fwd][bk0];[bk0]select='gt(n\\,0)',reverse,select='gt(n\\,0)',${cfr}[bk];[fwd][bk]concat=n=2:v=1:a=0`;
-  else if (p.fadeFrames > 0) {
+  if (p.fadeFrames > 0) { // normal or reverse (timing() gives ping-pong no blend: it already loops cleanly)
     // Blend the end of the clip into its beginning: the output starts after the blended part and ends on it.
     const d = p.fadeFrames / p.fps, total = p.baseFrames / p.fps;
     chain += `,split[lp0][lp1];[lp0]trim=start=${fmt(d)},setpts=PTS-STARTPTS[body];[lp1]trim=end=${fmt(d)},setpts=PTS-STARTPTS[head];[body][head]xfade=transition=fade:duration=${fmt(d)}:offset=${fmt(total - 2 * d)}`;

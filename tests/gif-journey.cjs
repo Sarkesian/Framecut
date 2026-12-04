@@ -236,6 +236,15 @@ const step = n => console.log('· ' + n);
     await wait(() => window.__fc.gif.source.value?.name === 'Boss fight.mp4'); await page.locator('.gm-timeline').waitFor(); s = await state(); assert.deepEqual(s.sel, { from: 2, to: 5 }, 'the part of the video the clip uses is selected');
     await page.screenshot({ path: path.join(shots, '07-from-clip.png') });
 
+    step('from the start screen’s list of edited projects');
+    await page.locator('button[aria-label="Back"]').click(); await page.locator('.editor').waitFor();
+    await page.locator('.editor-bar .icon-btn[data-tip="Back to projects"]').click(); await page.locator('.home').waitFor();
+    await page.locator('.home-nav .nav-item', { hasText: 'Make GIF' }).click();
+    await page.evaluate(() => { const g = window.__fc.gif; g.source.value = null; }); // as on a fresh start: the picker
+    await page.locator('.gm-picker .gm-card', { hasText: 'Untitled project' }).first().click();
+    await wait(() => window.__fc.gif.source.value?.project === true && window.__fc.gif.loading.value === null, null, { timeout: 120000 });
+    s = await state(); assert.ok(Math.abs(s.source.duration - 3) < 0.2, 'the project picked from the list was rendered: ' + s.source.duration);
+    assert.ok(await page.locator('.gm-picker .gm-card', { hasText: 'Boss fight' }).count() === 0 && s.source.name === 'Untitled project');
     if (process.env.FRAMECUT_GIF_SAMPLE) {
       step('a real recording: ' + path.basename(process.env.FRAMECUT_GIF_SAMPLE));
       const t0 = Date.now(); await open(process.env.FRAMECUT_GIF_SAMPLE); console.log('    opened in', Date.now() - t0, 'ms'); s = await state();

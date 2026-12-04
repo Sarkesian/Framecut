@@ -100,7 +100,9 @@ function TargetFields({ p }) {
       <Field label="Give up last" tip="When the GIF is too big, the other two are lowered first and this one only if nothing else is left.">
         <Segmented label="Give up last" value={s.targetKeep} options={[['resolution', 'Size'], ['fps', 'Frame rate'], ['colors', s.format === 'gif' ? 'Colors' : 'Quality']]} onChange={v => S.set({ targetKeep: v })} />
       </Field>
-      {fresh && r?.target && <small class={r.target.met ? 'muted' : 'warnc'}>{r.target.met ? (r.target.changes.length ? `To fit, the preview used ${r.target.changes.join(', ')}.` : 'These settings already fit.') : `Even at the lowest settings (${r.width}×${r.height}, ${+r.fps.toFixed(1)} fps) this is over ${s.targetMB} MB. Shorten the selection, or try WebP.`}</small>}
+      {/* Only a preview of the whole selection is the real file; a sample can only suggest what the limit will need. */}
+      {fresh && r?.target && r.actual && <small class={r.target.met ? 'muted' : 'warnc'}>{r.target.met ? (r.target.changes.length ? `Measured: it fits, using ${r.target.changes.join(', ')}.` : 'Measured: these settings already fit.') : `Measured: even at the lowest settings (${r.width}×${r.height}, ${+r.fps.toFixed(1)} fps) this is over ${s.targetMB} MB. Shorten the selection, or try WebP.`}</small>}
+      {fresh && r?.target && !r.actual && <small class="muted">Estimate from a sample, not yet verified: {r.target.met ? (r.target.changes.length ? `fitting will probably need ${r.target.changes.join(', ')}` : 'these settings will probably fit') : `${s.targetMB} MB may be out of reach for a selection this long`}. Create {s.format === 'webp' ? 'WebP' : 'GIF'} measures the real file.</small>}
       {!fresh && <small class="muted">Whether {s.targetMB} MB can be reached is only known after encoding. The result always shows the real size.</small>}
       {p.frames > 1500 && <small class="muted">A long selection can take several encodes to fit.</small>}
     </>}
